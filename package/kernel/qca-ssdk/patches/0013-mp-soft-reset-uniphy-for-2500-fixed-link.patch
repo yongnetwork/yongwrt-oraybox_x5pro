@@ -1,0 +1,32 @@
+From: yongnetwork <224563950+yongnetwork@users.noreply.github.com>
+Subject: [PATCH] MP: soft reset the uniphy for a 2.5G fixed link
+
+"MP: fix uniphy reset in phy to phy link scenario" made port 2 take an
+AHB-only reset whenever it is a fixed link. That keeps 1G SGMII fixed
+links (qca8k, YT9215) working with the corrected GCC soft reset mask,
+but the 2.5G SGMII+ fixed link to the Airoha AN8855 on the Xiaomi
+AX3000T (RD03v2) then comes up with no traffic in either direction.
+Upstream reverted to the soft reset for every port 2 link, which is
+what the RD03v2 port was verified on; do that for 2.5G only so the 1G
+boards keep the behaviour they were verified with.
+
+--- a/src/adpt/mp/adpt_mp_uniphy.c
++++ b/src/adpt/mp/adpt_mp_uniphy.c
+@@ -127,8 +127,16 @@
+ 		/*
+ 		 * for fixed-link: reset AHB only
+ 		 * for phy-to-phy: do soft reset (SYS, RX, and TX)
++		 *
++		 * except a 2.5G (SGMII+) fixed link, which needs the soft
++		 * reset as well: the Airoha AN8855 CPU port on the Xiaomi
++		 * AX3000T (RD03v2) links up but passes no traffic after an
++		 * AHB-only reset. This is how it was before AHB-only resets
++		 * were introduced, and how upstream does it again.
+ 		 */
+-		if (force_port)
++		if (force_port &&
++		    hsl_port_force_speed_get(dev_id, SSDK_PHYSICAL_PORT2) !=
++		    FAL_SPEED_2500)
+ 			rst_type = UNIPHY1_AHB_RESET_E;
+ 		else
+ 			rst_type = UNIPHY1_SOFT_RESET_E;

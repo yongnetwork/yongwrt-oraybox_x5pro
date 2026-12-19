@@ -1,0 +1,292 @@
+// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
+
+/dts-v1/;
+
+#include "ipq5018.dtsi"
+#include "ipq5018-ess.dtsi"
+#include "ipq5018-qcn6122.dtsi"
+#include "ipq5018-ax3000.dtsi"
+
+/ {
+	model = "Xiaomi AX3000 (v1)";
+	compatible = "xiaomi,ax3000-v1", "xiaomi,ax3000", "qcom,ipq5018";
+
+	aliases {
+		led-boot = &led_sys_yellow;
+		led-failsafe = &led_sys_yellow;
+		led-running = &led_sys_blue;
+		led-upgrade = &led_sys_yellow;
+	};
+
+	/* Keys and LEDs as used by the stock RA80 firmware. All four LEDs are
+	 * plain GPIOs here, including net_yellow on gpio20: this board's
+	 * console leaves the SoC on gpio28/29, so gpio20 is not the UART's
+	 * receive pin.
+	 */
+	keys {
+		compatible = "gpio-keys";
+		pinctrl-0 = <&button_pins>;
+		pinctrl-names = "default";
+
+		reset {
+			label = "reset";
+			gpios = <&tlmm 25 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_RESTART>;
+			debounce-interval = <60>;
+		};
+
+		mesh {
+			label = "mesh";
+			gpios = <&tlmm 23 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_WPS_BUTTON>;
+			debounce-interval = <60>;
+		};
+	};
+
+	leds {
+		compatible = "gpio-leds";
+		pinctrl-0 = <&leds_pins>;
+		pinctrl-names = "default";
+
+		led_sys_yellow: led-0 {
+			color = <LED_COLOR_ID_YELLOW>;
+			function = LED_FUNCTION_STATUS;
+			gpios = <&tlmm 17 GPIO_ACTIVE_HIGH>;
+		};
+
+		led_sys_blue: led-1 {
+			color = <LED_COLOR_ID_BLUE>;
+			function = LED_FUNCTION_STATUS;
+			gpios = <&tlmm 19 GPIO_ACTIVE_HIGH>;
+		};
+
+		led-2 {
+			color = <LED_COLOR_ID_YELLOW>;
+			function = LED_FUNCTION_WAN;
+			gpios = <&tlmm 20 GPIO_ACTIVE_HIGH>;
+		};
+
+		led-3 {
+			color = <LED_COLOR_ID_BLUE>;
+			function = LED_FUNCTION_WAN;
+			gpios = <&tlmm 22 GPIO_ACTIVE_HIGH>;
+		};
+	};
+};
+
+&qpic_nand {
+	status = "okay";
+
+	flash@0 {
+		compatible = "spi-nand";
+		reg = <0>;
+		#address-cells = <1>;
+		#size-cells = <1>;
+		nand-ecc-engine = <&qpic_nand>;
+		/* V1 is reported as the same 128MiB flash class as V2, where
+		 * strength=8 is confirmed working on real hardware. If NAND
+		 * I/O misbehaves on V1, try strength=4 next (same gotcha as
+		 * seen on ipq5018-wn-dax3000gr.dts) before suspecting anything else. */
+		nand-ecc-strength = <8>;
+		nand-ecc-step-size = <512>;
+		nand-bus-width = <0x08>;
+		partitions {
+			compatible = "fixed-partitions";
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			partition@0 { label = "0:SBL1"; reg = <0x00000000 0x00080000>; read-only; };
+			partition@80000 { label = "0:MIBIB"; reg = <0x00080000 0x00080000>; read-only; };
+			partition@100000 { label = "0:BOOTCONFIG"; reg = <0x00100000 0x00040000>; read-only; };
+			partition@140000 { label = "0:BOOTCONFIG1"; reg = <0x00140000 0x00040000>; read-only; };
+			partition@180000 { label = "0:QSEE"; reg = <0x00180000 0x00100000>; read-only; };
+			partition@280000 { label = "0:QSEE_1"; reg = <0x00280000 0x00100000>; read-only; };
+			partition@380000 { label = "0:DEVCFG"; reg = <0x00380000 0x00040000>; read-only; };
+			partition@3c0000 { label = "0:DEVCFG_1"; reg = <0x003c0000 0x00040000>; read-only; };
+			partition@400000 { label = "0:CDT"; reg = <0x00400000 0x00040000>; read-only; };
+			partition@440000 { label = "0:CDT_1"; reg = <0x00440000 0x00040000>; read-only; };
+			partition@480000 { label = "0:APPSBLENV"; reg = <0x00480000 0x00080000>; };
+			partition@500000 { label = "0:APPSBL"; reg = <0x00500000 0x00140000>; read-only; };
+			partition@640000 { label = "0:APPSBL_1"; reg = <0x00640000 0x00140000>; read-only; };
+			partition@780000 {
+				label = "0:ART";
+				reg = <0x00780000 0x00100000>;
+				read-only;
+
+				nvmem-layout {
+					compatible = "fixed-layout";
+					#address-cells = <1>;
+					#size-cells = <1>;
+					mac_addr_dp1: macaddr@0 { reg = <0x0 0x6>; };
+					mac_addr_dp2: macaddr@6 { reg = <0x6 0x6>; };
+					caldata_ipq5018: caldata@1000 { reg = <0x1000 0x20000>;};
+					caldata_qcn6122: caldata@26800 { reg = <0x26800 0x20000>; };
+				};
+			};
+			partition@880000 { label = "0:TRAINING"; reg = <0x00880000 0x00080000>; read-only; };
+			partition@900000 { label = "bdata"; reg = <0x00900000 0x00080000>; };
+			partition@980000 { label = "crash"; reg = <0x00980000 0x00080000>; };
+			partition@a00000 { label = "crash_syslog"; reg = <0x00a00000 0x00080000>; };
+			/* bootmiwifi only reads the "kernel" UBI volume through the stock
+			 * 36 MiB window at 0xa80000, so the kernel gets a UBI of its own
+			 * there (as on the AX6000); rootfs and rootfs_data take over the
+			 * stock rootfs_1 and overlay slots behind it. */
+			partition@a80000 { label = "ubi_kernel"; reg = <0x00a80000 0x02400000>; };
+			partition@2e80000 { label = "rootfs"; reg = <0x02e80000 0x05180000>; };
+		};
+	};
+};
+
+/* V1 external switch: QCA8337 (S17c, chip version 0x1302), reachable over
+ * mdio1 and driven by the mainline qca8k DSA driver.
+ *
+ * The stock device tree declares switch_cpu_bmp = 0x40, lan_bmp = 0x0e and
+ * wan_bmp = 0x30: port 6 is the only CPU port (SGMII to dp2), ports 1-3 are
+ * the LAN jacks, and the WAN jack on port 4 is hairpinned out of port 5,
+ * whose PHY is wired back to back with the SoC's own GE PHY on dp1. DSA has
+ * no use for that second path, so port 5 and dp1 stay unused here and all
+ * four jacks are reached through the port 6 conduit.
+ */
+&dp1 {
+	status = "disabled";
+};
+
+&mdio1 {
+	status = "okay";
+
+	pinctrl-0 = <&mdio1_pins &switch_reset_pins>;
+	pinctrl-names = "default";
+	reset-gpios = <&tlmm 26 GPIO_ACTIVE_LOW>;
+	reset-delay-us = <10000>;
+	reset-post-delay-us = <50000>;
+
+	qca8337_0: ethernet-phy@0 { reg = <0>; };
+	qca8337_1: ethernet-phy@1 { reg = <1>; };
+	qca8337_2: ethernet-phy@2 { reg = <2>; };
+	qca8337_3: ethernet-phy@3 { reg = <3>; };
+
+	ethernet-switch@11 {
+		compatible = "qca,qca8337";
+		reg = <17>;
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@1 {
+				reg = <1>;
+				label = "lan1";
+				phy-handle = <&qca8337_0>;
+			};
+
+			port@2 {
+				reg = <2>;
+				label = "lan2";
+				phy-handle = <&qca8337_1>;
+			};
+
+			port@3 {
+				reg = <3>;
+				label = "lan3";
+				phy-handle = <&qca8337_2>;
+			};
+
+			port@4 {
+				reg = <4>;
+				label = "wan";
+				phy-handle = <&qca8337_3>;
+
+				nvmem-cells = <&mac_addr_dp1>;
+				nvmem-cell-names = "mac-address";
+			};
+
+			port@6 {
+				reg = <6>;
+				phy-mode = "sgmii";
+				ethernet = <&dp2>;
+
+				/* Without this qca8k only sets EN_SD and leaves the
+				 * serdes RX and TX disabled, so the fixed-link comes
+				 * up but no frame ever crosses it.
+				 */
+				qca,sgmii-enable-pll;
+
+				fixed-link {
+					speed = <1000>;
+					full-duplex;
+					pause;
+					asym-pause;
+				};
+			};
+		};
+	};
+};
+
+&tlmm {
+	/* Both gpio20/21 and gpio28/29 can be routed to this UART, and the
+	 * header on this board sits on gpio28/29. gpio20/21 have to be parked
+	 * in GPIO mode: left muxed they feed the receiver as well and, being
+	 * pulled down, hold RX low so nothing typed ever arrives -- which is
+	 * exactly how the console ends up able to print but not to receive.
+	 * Register readback from a stock unit: gpio20 cfg 0xc1 (func 0,
+	 * pull-down), gpio28 cfg 0xcc (func 3, no pull). "blsp0_uart1" is
+	 * what the pinctrl driver calls func 3 on gpio28/29; it reaches the
+	 * same 78af000 controller as func 1 on gpio20/21.
+	 *
+	 * gpio20 is kept out of the park group because leds_pins claims it
+	 * for net_yellow, which parks it just the same -- a gpio-leds output
+	 * is func 0 as well. Listing it in both groups would make two devices
+	 * request the same pin.
+	 */
+	serial_0_pins: uart0-state {
+		uart-pins {
+			pins = "gpio28", "gpio29";
+			function = "blsp0_uart1";
+			bias-disable;
+		};
+
+		park-pins {
+			pins = "gpio21";
+			function = "gpio";
+			bias-pull-down;
+		};
+	};
+
+	button_pins: button-pins {
+		pins = "gpio23", "gpio25";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-pull-up;
+	};
+
+	leds_pins: leds-pins {
+		pins = "gpio17", "gpio19", "gpio20", "gpio22";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-pull-down;
+	};
+
+	switch_reset_pins: switch-reset-pins {
+		pins = "gpio26";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-pull-up;
+	};
+};
+
+/* The QCN6122's reset line differs between the two revisions: the stock
+ * device tree passes it to the Q6 as the fourth boot-args field (v1 0x1b,
+ * v2 0x12). Getting it wrong leaves the chip in reset, its firmware stalls
+ * and the user-PD watchdog takes the whole Q6 down.
+ */
+&q6v5_wcss {
+	boot-args = <0x2 4 2 27 0 0>; /* pcie:1, len:4, updid:2, reset:gpio27 */
+};
+
+&wifi {
+	qcom,ath11k-calibration-variant = "Xiaomi-AX3000-v1";
+};
+
+&wifi1 {
+	qcom,ath11k-calibration-variant = "Xiaomi-AX3000-v1";
+};

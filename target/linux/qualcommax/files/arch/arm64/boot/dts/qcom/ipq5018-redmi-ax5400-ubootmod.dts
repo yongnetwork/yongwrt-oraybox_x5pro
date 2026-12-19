@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
+
+/dts-v1/;
+
+#include "ipq5018.dtsi"
+#include "ipq5018-ess.dtsi"
+#include "ipq5018-redmi-ax5400.dtsi"
+
+/ {
+	model = "Xiaomi Redmi AX5400 (U-Boot mod)";
+	compatible = "xiaomi,redmi-ax5400-ubootmod", "xiaomi,redmi-ax5400", "qcom,ipq5018";
+
+	chosen {
+		/* The rootfs is the second volume in the only UBI on the flash. */
+		bootargs-append = " ubi.mtd=rootfs root=/dev/ubiblock0_1 coherent_pool=2M";
+		stdout-path = "serial0:115200n8";
+	};
+};
+
+/* Goes with the rewritten partition table that comes with the replacement
+ * U-Boot: everything from the end of crash_syslog to the end of the flash is
+ * one 117.5 MiB partition holding a single UBI, with the kernel, rootfs and
+ * rootfs_data as volumes in it.
+ *
+ * It must not be flashed on a device that still has the stock table: there
+ * the same range holds rootfs_1, overlay and rsvd0.
+ */
+&nand_partitions {
+	partition@a80000 {
+		label = "rootfs";
+		reg = <0x00a80000 0x7580000>;
+	};
+};

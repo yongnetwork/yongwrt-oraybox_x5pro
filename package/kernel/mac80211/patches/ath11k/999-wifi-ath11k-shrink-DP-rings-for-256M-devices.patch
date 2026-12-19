@@ -1,0 +1,68 @@
+From: yongnetwork <224563950+yongnetwork@users.noreply.github.com>
+Subject: [PATCH] wifi: ath11k: shrink DP rings for 256 MiB devices
+
+IPQ5018 + QCN6122 boards with 256 MiB of RAM run out of memory once both
+radios are up: rxdma1_enable is set for both chips, so the monitor rings
+are pre-filled with ~4096 rx buffers per radio at probe time even though
+monitor mode is never used on an AP, and the tx completion rings are sized
+for 512 MiB+ platforms.
+
+Every board gets smaller tx completion and monitor rings. Boards with
+256 MiB or less also get a 1024-entry rx buffer ring and the rest of the
+low-memory profile the Xiaomi AX3000T (RD03v2) OpenWrt port runs with:
+with 4096 rx buffers per radio that board was down to its min_free_kbytes
+watermark a few minutes after boot and the OOM killer took hostapd.
+
+---
+--- a/drivers/net/wireless/ath/ath11k/dp.h
++++ b/drivers/net/wireless/ath/ath11k/dp.h
+@@ -8,6 +8,7 @@
+ #define ATH11K_DP_H
+ 
+ #include "hal_rx.h"
++#include <linux/mm.h>
+ 
+ #define MAX_RXDMA_PER_PDEV     2
+ 
+@@ -203,10 +204,21 @@
+ 
+ #define DP_IDLE_SCATTER_BUFS_MAX 16
+ 
++/*
++ * Boards with 256 MiB of RAM (IPQ5018 + QCN6122: the Xiaomi AX3000 and
++ * AX3000T) cannot hold the rings below for two radios next to everything
++ * else, and the OOM killer starts taking hostapd. They get the sizes the
++ * AX3000T (RD03v2) OpenWrt port runs with. Larger boards keep the sizes
++ * this patch used to give every board. totalram_pages() does not change
++ * once the system is up, so all users of a size agree on it.
++ */
++#define ATH11K_DP_SMALL_MEM \
++	(totalram_pages() <= (256UL << (20 - PAGE_SHIFT)))
++
+ #define DP_WBM_RELEASE_RING_SIZE	64
+ #define DP_TCL_DATA_RING_SIZE		512
+ #define DP_TCL_DATA_RING_SIZE_WCN6750	2048
+-#define DP_TX_COMP_RING_SIZE		32768
++#define DP_TX_COMP_RING_SIZE		(ATH11K_DP_SMALL_MEM ? 2048 : 8192)
+ #define DP_TX_IDR_SIZE			DP_TX_COMP_RING_SIZE
+ #define DP_TCL_CMD_RING_SIZE		32
+ #define DP_TCL_STATUS_RING_SIZE		32
+@@ -217,13 +229,13 @@
+ #define DP_REO_EXCEPTION_RING_SIZE	128
+ #define DP_REO_CMD_RING_SIZE		256
+ #define DP_REO_STATUS_RING_SIZE		2048
+-#define DP_RXDMA_BUF_RING_SIZE		4096
++#define DP_RXDMA_BUF_RING_SIZE		(ATH11K_DP_SMALL_MEM ? 1024 : 4096)
+ #define DP_RXDMA_REFILL_RING_SIZE	2048
+ #define DP_RXDMA_ERR_DST_RING_SIZE	1024
+-#define DP_RXDMA_MON_STATUS_RING_SIZE	1024
+-#define DP_RXDMA_MONITOR_BUF_RING_SIZE	4096
+-#define DP_RXDMA_MONITOR_DST_RING_SIZE	2048
+-#define DP_RXDMA_MONITOR_DESC_RING_SIZE	4096
++#define DP_RXDMA_MON_STATUS_RING_SIZE	(ATH11K_DP_SMALL_MEM ? 512 : 1024)
++#define DP_RXDMA_MONITOR_BUF_RING_SIZE	(ATH11K_DP_SMALL_MEM ? 128 : 256)
++#define DP_RXDMA_MONITOR_DST_RING_SIZE	(ATH11K_DP_SMALL_MEM ? 128 : 256)
++#define DP_RXDMA_MONITOR_DESC_RING_SIZE	256
+ 
+ #define DP_RX_RELEASE_RING_NUM	3
+ 

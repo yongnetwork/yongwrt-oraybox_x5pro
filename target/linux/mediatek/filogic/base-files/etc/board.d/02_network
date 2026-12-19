@@ -229,6 +229,9 @@ mediatek_setup_interfaces()
 	tplink,tl-7dr7230-v2)
 		ucidef_set_interfaces_lan_wan "lan1 lan2 lan3 lan4" wan
 		;;
+	oraybox,x5pro)
+		ucidef_set_interfaces_lan_wan "lan1 lan2 lan3 lan4" wan
+		;;
 	xiaomi,mi-router-ax3000t|\
 	xiaomi,mi-router-ax3000t-ubootmod|\
 	xiaomi,mi-router-wr30u-stock|\
@@ -313,6 +316,20 @@ mediatek_setup_macs()
 	nradio,c8-668gl)
 		lan_mac=$(mmc_get_mac_ascii bdinfo "fac_mac ")
 		wan_mac=$(macaddr_add "$lan_mac" 2)
+		label_mac=$lan_mac
+		;;
+	oraybox,x5pro)
+		# bdinfo keeps the stock LAN MAC (binary at 0x9, followed by the
+		# "fac_mac = ..." text). Third-party layouts that start ubi at
+		# 0x580000 wipe bdinfo, so fall back to the Wi-Fi MAC in Factory
+		# minus 2, which is how the stock MACs are laid out.
+		lan_mac=$(mtd_get_mac_binary bdinfo 0x9)
+		case "$lan_mac" in
+		""|00:00:00:00:00:00|ff:ff:ff:ff:ff:ff|?[13579bdf]:*)
+			lan_mac=$(macaddr_add "$(mtd_get_mac_binary Factory 0x4)" -2)
+			;;
+		esac
+		wan_mac=$(macaddr_add "$lan_mac" 1)
 		label_mac=$lan_mac
 		;;
 	qihoo,360t7)

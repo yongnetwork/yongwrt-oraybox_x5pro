@@ -1,0 +1,20 @@
+CONFIG_TARGET_mediatek=y
+CONFIG_TARGET_mediatek_filogic=y
+CONFIG_TARGET_MULTI_PROFILE=y
+CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_oraybox_x5pro=y
+CONFIG_TARGET_DEVICE_PACKAGES_mediatek_filogic_DEVICE_oraybox_x5pro=""
+CONFIG_ALL_KMODS=y
+CONFIG_TARGET_PER_DEVICE_ROOTFS=y
+# CONFIG_FEED_video is not set
+CONFIG_KMODS_REPO="https://pub-8f420f5d71844883a405d626739a0f4c.r2.dev"
+CONFIG_PACKAGE_kmod-crypto-acompress=y
+CONFIG_PACKAGE_kmod-lib-lzo=y
+CONFIG_PACKAGE_kmod-zram=y
+CONFIG_PACKAGE_libatomic=m
+CONFIG_PACKAGE_libbz2=m
+CONFIG_PACKAGE_libi2c=m
+CONFIG_PACKAGE_libpython3=m
+CONFIG_PACKAGE_python3-base=m
+CONFIG_PACKAGE_python3-light=m
+CONFIG_PACKAGE_python3-smbus=m
+CONFIG_PACKAGE_zram-swap=y

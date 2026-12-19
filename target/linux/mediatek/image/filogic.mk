@@ -3040,6 +3040,22 @@ define Device/openwrt_one
 endef
 TARGET_DEVICES += openwrt_one
 
+define Device/oraybox_x5pro
+  DEVICE_VENDOR := OrayBox
+  DEVICE_MODEL := X5 Pro
+  DEVICE_DTS := mt7981b-oraybox-x5pro
+  DEVICE_DTS_DIR := ../dts
+  DEVICE_PACKAGES := kmod-mt7915e kmod-mt7981-firmware mt7981-wo-firmware \
+	kmod-usb3 automount
+  UBINIZE_OPTS := -E 5
+  BLOCKSIZE := 128k
+  PAGESIZE := 2048
+  IMAGE_SIZE := 116736k
+  KERNEL_IN_UBI := 1
+  IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata
+endef
+TARGET_DEVICES += oraybox_x5pro
+
 define Device/qihoo_360t7-common
   DEVICE_VENDOR := Qihoo
   DEVICE_DTS_DIR := ../dts

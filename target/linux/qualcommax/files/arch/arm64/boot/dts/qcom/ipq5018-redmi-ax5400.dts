@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
+
+/dts-v1/;
+
+#include "ipq5018.dtsi"
+#include "ipq5018-ess.dtsi"
+#include "ipq5018-redmi-ax5400.dtsi"
+
+/ {
+	model = "Xiaomi Redmi AX5400";
+	compatible = "xiaomi,redmi-ax5400", "qcom,ipq5018";
+
+	chosen {
+		/* Xiaomi's U-boot sets bootargs to:
+		 * ubi.mtd=rootfs_1 root=mtd:ubi_rootfs rootfstype=squashfs rootwait uart_en=1
+		 * so we need to override and set ubi.mtd=rootfs
+		 */
+		bootargs-append = " ubi.mtd=rootfs root=/dev/ubiblock0_0 coherent_pool=2M";
+		stdout-path = "serial0:115200n8";
+	};
+};
+
+/* The stock partition table is kept as it is, so the stock bootloader still
+ * finds a kernel in the UBI it reads through its 36 MiB window at 0xa80000.
+ * rootfs and rootfs_data go in a second UBI behind it, which takes over the
+ * stock rootfs_1, overlay and rsvd0 slots and the 14 MiB the stock table
+ * never allocated.
+ */
+&nand_partitions {
+	partition@a80000 {
+		label = "ubi_kernel";
+		reg = <0x00a80000 0x2400000>;
+	};
+
+	partition@2e80000 {
+		label = "rootfs";
+		reg = <0x02e80000 0x5180000>;
+	};
+};

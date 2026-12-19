@@ -1,0 +1,14 @@
+
+. /lib/functions/uci-defaults.sh
+
+board_config_update
+
+case "$(board_name)" in
+xiaomi,ax1800)
+	ucidef_set_hostname "Yongwrt"
+	;;
+esac
+
+board_config_flush
+
+exit 0

@@ -1,0 +1,36 @@
+From: yongnetwork <224563950+yongnetwork@users.noreply.github.com>
+Subject: [PATCH] spi: spi-qpic-snand: fall back to 4-bit ECC on small OOB
+
+8-bit ECC on QPIC needs 20 spare bytes per 512-byte step, 80 bytes for
+a 2048-byte page. Chips with a 64-byte OOB such as the Winbond
+W25N01GW cannot fit that layout, and the vendor U-Boot uses 4-bit ECC
+on them. When the device tree asks for 8-bit ECC on such a chip, every
+page then fails ECC.
+
+Use 4-bit ECC whenever the OOB is too small for 8-bit, matching the
+bootloader. This lets one device tree cover board revisions that ship
+with different NAND chips.
+
+---
+--- a/drivers/spi/spi-qpic-snand.c
++++ b/drivers/spi/spi-qpic-snand.c
+@@ -291,6 +291,19 @@
+ 		goto err_free_ecc_cfg;
+ 	}
+ 
++	/*
++	 * An 8-bit ECC codeword carries 20 spare bytes per 512 data bytes,
++	 * so a 2048+64 page (e.g. W25N01GW) cannot hold it. Fall back to
++	 * 4-bit ECC there, as the vendor bootloader does, instead of
++	 * decoding every page with a layout that was never written.
++	 */
++	if (ecc_cfg->strength == 8 && mtd->oobsize < cwperpage * 20) {
++		dev_warn(snandc->dev,
++			 "%u-byte OOB is too small for 8-bit ECC, using 4-bit\n",
++			 mtd->oobsize);
++		ecc_cfg->strength = 4;
++	}
++
+ 	switch (ecc_cfg->strength) {
+ 	case 4:
+ 		ecc_cfg->ecc_mode = ECC_MODE_4BIT;

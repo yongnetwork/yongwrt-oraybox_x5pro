@@ -9,7 +9,9 @@ board=$(board_name)
 
 case "$board" in
 cmcc,mr3000d-ci|\
+cmcc,mr3000d-ci-ubootmod|\
 cmcc,pz-l8|\
+cmcc,rax3000q-ubootmod|\
 elecom,wrc-x3000gs2|\
 iodata,wn-dax3000gr|\
 zyxel,scr50axe)
@@ -25,9 +27,45 @@ linksys,mx6200|\
 linksys,spnmx56)
 	ubootenv_add_mtd "u_env" "0x0" "0x40000" "0x20000"
 	;;
-xiaomi,ax6000)
+xiaomi,ax3000-v1|\
+xiaomi,ax3000-v2)
+	# The stock bootmiwifi U-Boot keeps a 64 KiB env, the QSDK 12.5 based
+	# replacement a 256 KiB one. Probe both and keep the size that reads
+	# a variable back without a CRC complaint. Anything else -- a missing
+	# config, an unreadable mtd -- leaves the stock 64 KiB size in place,
+	# because that is the safe guess: writing a 256 KiB env over a 64 KiB
+	# one wipes the Xiaomi provisioning data (SN, miot_did, miot_key,
+	# flag_boot_rootfs) that the recovery tool needs.
+	envdev="/dev/mtd$(find_mtd_index 0:APPSBLENV)"
+	envsize=0x10000
+	for size in 0x10000 0x40000; do
+		echo "$envdev 0x0 $size 0x20000" > /tmp/fw_env.probe
+		out="$(fw_printenv -c /tmp/fw_env.probe bootcmd 2>&1)"
+		case "$out" in
+		*"Bad CRC"*)
+			continue
+			;;
+		*bootcmd=*)
+			envsize="$size"
+			break
+			;;
+		esac
+	done
+	rm -f /tmp/fw_env.probe
+	ubootenv_add_mtd "0:APPSBLENV" "0x0" "$envsize" "0x20000"
+	;;
+xiaomi,ax6000|\
+xiaomi,ax6000-ubootmod|\
+xiaomi,redmi-ax5400|\
+xiaomi,redmi-ax5400-ubootmod)
+	# Both the stock bootmiwifi U-Boot and the QSDK 12.5 based replacement
+	# keep a 64 KiB environment here.
 	ubootenv_add_mtd "0:appsblenv" "0x0" "0x10000" "0x20000"
 	ubootenv_add_sys_mtd "bdata" "0x0" "0x10000" "0x20000"
+	;;
+xiaomi,mi-router-ax3000t-v2)
+	# 64 KiB under both the stock bootmiwifi U-Boot and the replacement
+	ubootenv_add_mtd "0:APPSBLENV" "0x0" "0x10000" "0x20000"
 	;;
 yuncore,ax830|\
 yuncore,ax850)

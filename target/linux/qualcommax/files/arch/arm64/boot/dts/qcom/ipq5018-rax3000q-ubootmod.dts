@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
+
+#include "ipq5018-rax3000q.dts"
+
+/ {
+	model = "CMCC RAX3000Q (U-Boot mod)";
+	compatible = "cmcc,rax3000q-ubootmod", "cmcc,rax3000q", "qcom,ipq5018";
+};
+
+/* This board file goes with the rewritten partition table that comes with the
+ * replacement U-Boot: the stock rootfs and rootfs_1 (48 MiB each) are merged
+ * into a single 96 MiB "rootfs" holding one UBI, with kernel, rootfs and
+ * rootfs_data as volumes in it. The partitions are still read from SMEM, so
+ * nothing changes here; only the board name does, because the stock
+ * firmware alternates between rootfs and rootfs_1 through BOOTCONFIG and
+ * there is no rootfs_1 any more.
+ *
+ * It must not be flashed on a device that still has the stock table.
+ */

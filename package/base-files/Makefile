@@ -27,12 +27,17 @@ PKG_CONFIG_DEPENDS += \
 	CONFIG_EMMC_SUPPORT \
 	CONFIG_CLEAN_IPKG \
 	CONFIG_PER_FEED_REPO \
+	CONFIG_KMODS_REPO \
 	$(foreach feed,$(FEEDS_AVAILABLE),CONFIG_FEED_$(feed))
 
 include $(INCLUDE_DIR)/package.mk
 
 ifneq ($(DUMP),1)
   STAMP_CONFIGURED:=$(strip $(STAMP_CONFIGURED))_$(shell echo $(CONFIG_TARGET_INIT_PATH) | $(MKHASH) md5)
+  # the kmods feed path in distfeeds embeds the kernel version and vermagic
+  ifneq ($(call qstrip,$(CONFIG_KMODS_REPO)),)
+    STAMP_CONFIGURED:=$(STAMP_CONFIGURED)_$(LINUX_VERSION)-$(LINUX_RELEASE)-$(LINUX_VERMAGIC)
+  endif
   TARGET:=-$(BOARD)
 endif
 

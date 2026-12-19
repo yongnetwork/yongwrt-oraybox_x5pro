@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
+
+/dts-v1/;
+
+#include "ipq5018.dtsi"
+#include "ipq5018-ess.dtsi"
+#include "ipq5018-ax6000.dtsi"
+
+/ {
+	model = "Xiaomi AX6000 (U-Boot mod)";
+	compatible = "xiaomi,ax6000-ubootmod", "xiaomi,ax6000", "qcom,ipq5018";
+
+	chosen {
+		/* The replacement U-Boot passes "ubi.mtd=rootfs
+		 * root=mtd:ubi_rootfs rootfstype=squashfs"; ubi.mtd is repeated
+		 * here so this device tree also describes a working root on its
+		 * own, and root= is overridden because the rootfs is a UBI
+		 * volume, the second one in the only UBI on the flash.
+		 */
+		bootargs-append = " ubi.mtd=rootfs root=/dev/ubiblock0_1 coherent_pool=2M";
+		stdout-path = "serial0:115200n8";
+	};
+};
+
+/* This board file goes with the rewritten partition table that comes with the
+ * replacement U-Boot: everything from the end of crash_syslog to the end of
+ * the flash is one 117.5 MiB partition holding a single UBI, with the kernel,
+ * rootfs and rootfs_data as volumes in it. That drops the stock 36 MiB kernel
+ * window, whose only purpose was to keep Xiaomi's bootloader able to find a
+ * kernel -- something a rewritten table gives up anyway.
+ *
+ * It must not be flashed on a device that still has the stock table: there
+ * the same range holds rootfs_1, overlay and rsvd0.
+ */
+&nand_partitions {
+	partition@a80000 {
+		label = "rootfs";
+		reg = <0x00a80000 0x7580000>;
+	};
+};

@@ -30,7 +30,8 @@ ipq60xx_setup_interfaces()
 	netgear,wax214)
 		ucidef_set_interfaces_lan_wan "lan"
 		;;
-	qihoo,360v6)
+	qihoo,360v6|\
+	xiaomi,ax1800)
 		ucidef_set_interfaces_lan_wan "lan1 lan2 lan3" "wan"
 		;;
 	netgear,wax610|\
@@ -67,6 +68,12 @@ ipq60xx_setup_macs()
 	tplink,eap625-outdoor-hd-v1)
 		label_mac=$(get_mac_binary /tmp/factory_data/default-mac 0)
 		lan_mac=$label_mac
+		;;
+	xiaomi,ax1800)
+		# Same offsets as the stock "getmac lan|wan"
+		lan_mac=$(mtd_get_mac_binary "0:art" 0x6)
+		wan_mac=$(mtd_get_mac_binary "0:art" 0x18)
+		label_mac=$lan_mac
 		;;
 	esac
 

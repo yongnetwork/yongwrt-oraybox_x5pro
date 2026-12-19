@@ -1,0 +1,281 @@
+// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
+
+/dts-v1/;
+
+#include "ipq5018.dtsi"
+#include "ipq5018-ess.dtsi"
+#include "ipq5018-qcn6122.dtsi"
+#include "ipq5018-ax3000.dtsi"
+
+/ {
+	model = "Xiaomi AX3000 (v2)";
+	compatible = "xiaomi,ax3000-v2", "xiaomi,ax3000", "qcom,ipq5018";
+
+	aliases {
+		led-boot = &led_sys_orange;
+		led-failsafe = &led_sys_orange;
+		led-running = &led_sys_blue;
+		led-upgrade = &led_sys_orange;
+	};
+
+	/* LED and key GPIOs as used by the stock RA80V2 firmware. */
+	keys {
+		compatible = "gpio-keys";
+		pinctrl-0 = <&button_pins>;
+		pinctrl-names = "default";
+
+		reset {
+			label = "reset";
+			gpios = <&tlmm 38 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_RESTART>;
+			debounce-interval = <60>;
+		};
+
+		mesh {
+			label = "mesh";
+			gpios = <&tlmm 28 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_WPS_BUTTON>;
+			debounce-interval = <60>;
+		};
+	};
+
+	leds {
+		compatible = "gpio-leds";
+		pinctrl-0 = <&leds_pins>;
+		pinctrl-names = "default";
+
+		led_sys_blue: led-0 {
+			color = <LED_COLOR_ID_BLUE>;
+			function = LED_FUNCTION_STATUS;
+			gpios = <&tlmm 24 GPIO_ACTIVE_HIGH>;
+		};
+
+		led_sys_orange: led-1 {
+			color = <LED_COLOR_ID_ORANGE>;
+			function = LED_FUNCTION_STATUS;
+			gpios = <&tlmm 25 GPIO_ACTIVE_HIGH>;
+		};
+
+		led-2 {
+			color = <LED_COLOR_ID_BLUE>;
+			function = LED_FUNCTION_WAN;
+			gpios = <&tlmm 26 GPIO_ACTIVE_HIGH>;
+		};
+
+		led-3 {
+			color = <LED_COLOR_ID_ORANGE>;
+			function = LED_FUNCTION_WAN;
+			gpios = <&tlmm 27 GPIO_ACTIVE_HIGH>;
+		};
+	};
+};
+
+&qpic_nand {
+	status = "okay";
+
+	flash@0 {
+		compatible = "spi-nand";
+		reg = <0>;
+		#address-cells = <1>;
+		#size-cells = <1>;
+		nand-ecc-engine = <&qpic_nand>;
+		nand-ecc-strength = <8>;
+		nand-ecc-step-size = <512>;
+		nand-bus-width = <0x08>;
+		partitions {
+			compatible = "fixed-partitions";
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			partition@0 { label = "0:SBL1"; reg = <0x00000000 0x00080000>; read-only; };
+			partition@80000 { label = "0:MIBIB"; reg = <0x00080000 0x00080000>; read-only; };
+			partition@100000 { label = "0:BOOTCONFIG"; reg = <0x00100000 0x00040000>; read-only; };
+			partition@140000 { label = "0:BOOTCONFIG1"; reg = <0x00140000 0x00040000>; read-only; };
+			partition@180000 { label = "0:QSEE"; reg = <0x00180000 0x00100000>; read-only; };
+			partition@280000 { label = "0:QSEE_1"; reg = <0x00280000 0x00100000>; read-only; };
+			partition@380000 { label = "0:DEVCFG"; reg = <0x00380000 0x00040000>; read-only; };
+			partition@3c0000 { label = "0:DEVCFG_1"; reg = <0x003c0000 0x00040000>; read-only; };
+			partition@400000 { label = "0:CDT"; reg = <0x00400000 0x00040000>; read-only; };
+			partition@440000 { label = "0:CDT_1"; reg = <0x00440000 0x00040000>; read-only; };
+			partition@480000 { label = "0:APPSBLENV"; reg = <0x00480000 0x00080000>; };
+			partition@500000 { label = "0:APPSBL"; reg = <0x00500000 0x00140000>; read-only; };
+			partition@640000 { label = "0:APPSBL_1"; reg = <0x00640000 0x00140000>; read-only; };
+			partition@780000 {
+				label = "0:ART";
+				reg = <0x00780000 0x00100000>;
+				read-only;
+
+				nvmem-layout {
+					compatible = "fixed-layout";
+					#address-cells = <1>;
+					#size-cells = <1>;
+					mac_addr_dp1: macaddr@0 { reg = <0x0 0x6>; };
+					mac_addr_dp2: macaddr@6 { reg = <0x6 0x6>; };
+					caldata_ipq5018: caldata@1000 { reg = <0x1000 0x20000>;};
+					caldata_qcn6122: caldata@26800 { reg = <0x26800 0x20000>; };
+				};
+			};
+			partition@880000 { label = "0:TRAINING"; reg = <0x00880000 0x00080000>; read-only; };
+			partition@900000 { label = "bdata"; reg = <0x00900000 0x00080000>; };
+			partition@980000 { label = "crash"; reg = <0x00980000 0x00080000>; };
+			partition@a00000 { label = "crash_syslog"; reg = <0x00a00000 0x00080000>; };
+			/* bootmiwifi only reads the "kernel" UBI volume through the stock
+			 * 30 MiB window at 0xa80000, so the kernel gets a UBI of its own
+			 * there (as on the AX6000); rootfs and rootfs_data take over the
+			 * stock rootfs_1 and overlay slots behind it. */
+			partition@a80000 { label = "ubi_kernel"; reg = <0x00a80000 0x01e00000>; };
+			partition@2880000 { label = "rootfs"; reg = <0x02880000 0x05780000>; };
+		};
+	};
+};
+
+&mdio1 {
+	status = "okay";
+	pinctrl-0 = <&mdio1_pins &switch_reset_pins>;
+	pinctrl-names = "default";
+	reset-gpios = <&tlmm 39 GPIO_ACTIVE_LOW>;
+	reset-delay-us = <10000>;
+	reset-post-delay-us = <50000>;
+
+	/* External Motorcomm YT9215S 5+2 port switch. LAN1-3 + WAN are its
+	 * own built-in copper PHYs; it reaches the SoC over two separate
+	 * conduits: port4 (internal PHY-mode, wired back to the SoC's own
+	 * GE PHY / dp1) carries WAN, port8 (SGMII, dp2) carries LAN.
+	 */
+	ethernet-switch@1d {
+		compatible = "motorcomm,yt9215";
+		reg = <0x1d>;
+
+		motorcomm,rma-slow-action = <2>;
+		motorcomm,ctrlpkt-lldp-act = <0x400>;
+		motorcomm,ctrlpkt-lldp-eee-act = <0x400>;
+		motorcomm,temp-sensor-supported;
+		motorcomm,secondary-conduit-user-mask = <0x8>;
+
+		mdio {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			sw_phy0: phy@0 { reg = <0>; };
+			sw_phy1: phy@1 { reg = <1>; };
+			sw_phy2: phy@2 { reg = <2>; };
+			sw_phy3: phy@3 { reg = <3>; };
+			sw_phy4: phy@4 { reg = <4>; };
+		};
+
+		mdio-external {
+			#address-cells = <1>;
+			#size-cells = <0>;
+		};
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@0 {
+				reg = <0>;
+				label = "lan1";
+				phy-mode = "internal";
+				phy-handle = <&sw_phy0>;
+			};
+
+			port@1 {
+				reg = <1>;
+				label = "lan2";
+				phy-mode = "internal";
+				phy-handle = <&sw_phy1>;
+			};
+
+			port@2 {
+				reg = <2>;
+				label = "lan3";
+				phy-mode = "internal";
+				phy-handle = <&sw_phy2>;
+			};
+
+			port@3 {
+				reg = <3>;
+				label = "wan";
+				phy-mode = "internal";
+				phy-handle = <&sw_phy3>;
+			};
+
+			port@4 {
+				reg = <4>;
+				label = "cpu";
+				phy-mode = "internal";
+				motorcomm,conduit-role = "secondary-conduit";
+				ethernet = <&dp1>;
+
+				fixed-link {
+					speed = <1000>;
+					full-duplex;
+					pause;
+					asym-pause;
+				};
+			};
+
+			port@8 {
+				reg = <8>;
+				phy-mode = "sgmii";
+				motorcomm,serdes-revsgmii;
+				motorcomm,conduit-role = "primary-conduit";
+				ethernet = <&dp2>;
+
+				fixed-link {
+					speed = <1000>;
+					full-duplex;
+					pause;
+					asym-pause;
+				};
+			};
+		};
+	};
+};
+
+&tlmm {
+	/* MP03.3 layout: this UART comes out on gpio20/21. */
+	serial_0_pins: uart0-state {
+		pins = "gpio20", "gpio21";
+		function = "blsp0_uart0";
+		bias-disable;
+	};
+
+	button_pins: button-pins {
+		pins = "gpio28", "gpio38";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-pull-up;
+	};
+
+	leds_pins: leds-pins {
+		pins = "gpio24", "gpio25", "gpio26", "gpio27";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-pull-down;
+	};
+
+	switch_reset_pins: switch-reset-pins {
+		pins = "gpio39";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-pull-down;
+	};
+};
+
+/* The QCN6122's reset line differs between the two revisions: the stock
+ * device tree passes it to the Q6 as the fourth boot-args field (v1 0x1b,
+ * v2 0x12). Getting it wrong leaves the chip in reset, its firmware stalls
+ * and the user-PD watchdog takes the whole Q6 down.
+ */
+&q6v5_wcss {
+	boot-args = <0x2 4 2 18 0 0>; /* pcie:1, len:4, updid:2, reset:gpio18 */
+};
+
+&wifi {
+	qcom,ath11k-calibration-variant = "Xiaomi-AX3000-v2";
+};
+
+&wifi1 {
+	qcom,ath11k-calibration-variant = "Xiaomi-AX3000-v2";
+};

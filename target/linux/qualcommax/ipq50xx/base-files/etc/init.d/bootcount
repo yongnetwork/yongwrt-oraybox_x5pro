@@ -11,5 +11,26 @@ boot() {
 	linksys,spnmx56)
 		mtd resetbc s_env || true
 	;;
+	xiaomi,ax3000-v1|\
+	xiaomi,ax3000-v2)
+		# bootmiwifi counts every boot of rootfs as a failure until the OS
+		# reports success, and falls back to rootfs_1 once the count is high.
+		# A replacement U-Boot (bootipq) knows nothing about these flags.
+		[ "$(fw_printenv -n bootcmd 2>/dev/null)" = "bootmiwifi" ] || return 0
+		[ "$(fw_printenv -n flag_ota_reboot 2>/dev/null)" = "0" ] || fw_setenv flag_ota_reboot 0
+		[ "$(fw_printenv -n flag_boot_success 2>/dev/null)" = "1" ] || fw_setenv flag_boot_success 1
+		[ "$(fw_printenv -n flag_try_sys1_failed 2>/dev/null)" = "0" ] || fw_setenv flag_try_sys1_failed 0
+	;;
+	xiaomi,mi-router-ax3000t-v2)
+		# The RD03v2 bootmiwifi differs from the AX3000's: it keeps
+		# booting rootfs with both try counters at 8, and that is the
+		# state the ADCDS OpenWrt port re-asserts on every boot so the
+		# A/B failsafe never falls back to the stock slot.
+		[ "$(fw_printenv -n bootcmd 2>/dev/null)" = "bootmiwifi" ] || return 0
+		[ "$(fw_printenv -n flag_boot_success 2>/dev/null)" = "1" ] || fw_setenv flag_boot_success 1
+		[ "$(fw_printenv -n flag_last_success 2>/dev/null)" = "1" ] || fw_setenv flag_last_success 1
+		[ "$(fw_printenv -n flag_try_sys1_failed 2>/dev/null)" = "8" ] || fw_setenv flag_try_sys1_failed 8
+		[ "$(fw_printenv -n flag_try_sys2_failed 2>/dev/null)" = "8" ] || fw_setenv flag_try_sys2_failed 8
+	;;
 	esac
 }

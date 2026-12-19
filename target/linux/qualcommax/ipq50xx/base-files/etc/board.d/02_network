@@ -2,6 +2,7 @@
 
 . /lib/functions/uci-defaults.sh
 . /lib/functions/system.sh
+. /lib/functions/cmcc-tzparam.sh
 
 ipq50xx_setup_interfaces()
 {
@@ -17,17 +18,47 @@ ipq50xx_setup_interfaces()
 		ucidef_set_interfaces_lan_wan "lan1 lan2" "wan"
 		;;
 	cmcc,mr3000d-ci|\
+	cmcc,mr3000d-ci-ubootmod|\
 	cmcc,pz-l8|\
 	linksys,mx2000|\
 	linksys,mx5500|\
 	linksys,spnmx56|\
-	xiaomi,ax6000)
+	xiaomi,ax6000|\
+	xiaomi,ax6000-ubootmod|\
+	xiaomi,redmi-ax5400|\
+	xiaomi,redmi-ax5400-ubootmod)
 		ucidef_set_interfaces_lan_wan "lan1 lan2 lan3" "wan"
+		;;
+	xiaomi,ax3000-v1|\
+	xiaomi,ax3000-v2)
+		ucidef_set_interfaces_lan_wan "lan1 lan2 lan3" "wan"
+		# Every switch port sits behind the eth1 conduit and would
+		# inherit the LAN address; stock gives the WAN its own. Use
+		# the second factory address rather than deriving one: it is
+		# the only other MAC both board revisions carry, as the v1
+		# ART holds just two and leaves offset 12 erased.
+		ucidef_set_interface_macaddr "wan" "$(mtd_get_mac_binary "0:ART" 6)"
+		;;
+	cmcc,rax3000q-ubootmod)
+		ucidef_set_interfaces_lan_wan "lan1 lan2 lan3" "wan"
+		# The factory address lives in TZPARAM, not in ART
+		local mac=$(cmcc_tzparam_mac)
+		if [ -n "$mac" ]; then
+			ucidef_set_interface_macaddr "lan" "$mac"
+			ucidef_set_interface_macaddr "wan" "$(macaddr_add "$mac" 1)"
+			ucidef_set_label_macaddr "$mac"
+		fi
 		;;
 	linksys,mx6200|\
 	yuncore,ax830|\
 	yuncore,ax850)
 		ucidef_set_interfaces_lan_wan "lan" "wan"
+		;;
+	xiaomi,mi-router-ax3000t-v2)
+		ucidef_set_interfaces_lan_wan "lan2 lan3 lan4" "wan"
+		# Every switch port sits behind the eth1 conduit and would
+		# inherit the LAN address; stock gives the WAN its own.
+		ucidef_set_interface_macaddr "wan" "$(mtd_get_mac_binary "0:ART" 0)"
 		;;
 	esac
 }

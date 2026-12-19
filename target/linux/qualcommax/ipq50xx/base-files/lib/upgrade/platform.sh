@@ -171,7 +171,9 @@ platform_check_image() {
 
 platform_pre_upgrade() {
 	case "$(board_name)" in
-	xiaomi,ax6000)
+	xiaomi,ax6000|\
+	xiaomi,mi-router-ax3000t-v2|\
+	xiaomi,redmi-ax5400)
 		xiaomi_initramfs_prepare
 		;;
 	esac
@@ -196,6 +198,18 @@ platform_do_upgrade() {
 		remove_oem_ubi_volume wifi_fw
 		nand_do_upgrade "$1"
 		;;
+	cmcc,mr3000d-ci-ubootmod|\
+	cmcc,rax3000q-ubootmod)
+		# The rewritten partition table merges rootfs and rootfs_1 into
+		# one rootfs, so there is no second slot for BOOTCONFIG to
+		# switch to: write the single UBI in place. The stock volumes
+		# are only there if the table was swapped under stock firmware.
+		CI_UBIPART="rootfs"
+		remove_oem_ubi_volume bt_fw
+		remove_oem_ubi_volume ubi_rootfs
+		remove_oem_ubi_volume wifi_fw
+		nand_do_upgrade "$1"
+		;;
 	glinet,gl-b3000)
 		glinet_do_upgrade "$1"
 		;;
@@ -212,7 +226,48 @@ platform_do_upgrade() {
 		remove_oem_ubi_volume ubi_rootfs
 		nand_do_upgrade "$1"
 		;;
-	xiaomi,ax6000)
+	xiaomi,ax3000-v1|\
+	xiaomi,ax3000-v2)
+		if [ "$(fw_printenv -n bootcmd 2>/dev/null)" = "bootmiwifi" ]; then
+			fw_setenv boot_wait on
+			fw_setenv uart_en 1
+
+			# Healthy "boot rootfs" state as found in the stock env. Unlike
+			# the AX6000, this bootmiwifi treats try_sys{1,2}_failed=8 as both
+			# slots having failed and falls back to the stock firmware.
+			fw_setenv flag_boot_rootfs 0
+			fw_setenv flag_last_success 0
+			fw_setenv flag_boot_success 1
+			fw_setenv flag_try_sys1_failed 0
+			fw_setenv flag_try_sys2_failed 0
+		fi
+
+		CI_KERN_UBIPART="ubi_kernel"
+		CI_ROOT_UBIPART="rootfs"
+		CI_DATA_UBIPART="rootfs"
+		nand_do_upgrade "$1"
+		;;
+	xiaomi,mi-router-ax3000t-v2)
+		if [ "$(fw_printenv -n bootcmd 2>/dev/null)" = "bootmiwifi" ]; then
+			fw_setenv boot_wait on
+			fw_setenv uart_en 1
+
+			# Boot rootfs, both try counters at 8: what the RD03v2
+			# bootmiwifi needs, unlike the AX3000's (see bootcount).
+			fw_setenv flag_boot_rootfs 0
+			fw_setenv flag_last_success 0
+			fw_setenv flag_boot_success 1
+			fw_setenv flag_try_sys1_failed 8
+			fw_setenv flag_try_sys2_failed 8
+		fi
+
+		CI_KERN_UBIPART="ubi_kernel"
+		CI_ROOT_UBIPART="rootfs"
+		CI_DATA_UBIPART="rootfs"
+		nand_do_upgrade "$1"
+		;;
+	xiaomi,ax6000|\
+	xiaomi,redmi-ax5400)
 		# Make sure that UART is enabled
 		fw_setenv boot_wait on
 		fw_setenv uart_en 1
@@ -228,6 +283,16 @@ platform_do_upgrade() {
 		CI_KERN_UBIPART="ubi_kernel"
 		CI_ROOT_UBIPART="rootfs"
 		CI_DATA_UBIPART="rootfs"
+		nand_do_upgrade "$1"
+		;;
+	xiaomi,ax6000-ubootmod|\
+	xiaomi,redmi-ax5400-ubootmod)
+		# The rewritten partition table leaves one UBI over the whole
+		# flash, with kernel, rootfs and rootfs_data as volumes in it.
+		# None of the stock flag_* variables are touched: the
+		# bootloader that read them is gone, and so is the table it
+		# needed to fall back to the stock firmware.
+		CI_UBIPART="rootfs"
 		nand_do_upgrade "$1"
 		;;
 	yuncore,ax830|\

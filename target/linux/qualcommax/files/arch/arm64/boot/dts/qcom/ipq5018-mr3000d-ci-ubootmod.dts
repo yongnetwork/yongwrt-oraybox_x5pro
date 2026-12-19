@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
+
+#include "ipq5018-mr3000d-ci.dts"
+
+/ {
+	model = "CMCC MR3000D-CI (U-Boot mod)";
+	compatible = "cmcc,mr3000d-ci-ubootmod", "cmcc,mr3000d-ci", "qcom,ipq5018";
+};
+
+/* This board file goes with the rewritten partition table that comes with the
+ * replacement U-Boot: the stock rootfs and rootfs_1 (58 MiB each) are merged
+ * into a single 116 MiB "rootfs" holding one UBI, with kernel, rootfs and
+ * rootfs_data as volumes in it. The partitions are still read from SMEM, so
+ * nothing changes here; only the board name does, because the stock
+ * variant's upgrade path alternates between rootfs and rootfs_1 through
+ * BOOTCONFIG and there is no rootfs_1 any more.
+ *
+ * It must not be flashed on a device that still has the stock table.
+ */

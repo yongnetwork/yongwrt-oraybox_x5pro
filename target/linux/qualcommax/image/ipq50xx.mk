@@ -18,7 +18,7 @@ define Build/mstc-header
 	rm -f $@.crclen
 endef
 
-define Device/cmcc_mr3000d-ci
+define Device/cmcc_mr3000d-ci-common
 	$(call Device/FitImageLzma)
 	$(call Device/UbiFit)
 	DEVICE_VENDOR := CMCC
@@ -27,19 +27,54 @@ define Device/cmcc_mr3000d-ci
 	SOC := ipq5018
 	BLOCKSIZE := 128k
 	PAGESIZE := 2048
-	IMAGE_SIZE := 59392k
 	NAND_SIZE := 128m
 	DEVICE_PACKAGES := ath11k-firmware-ipq5018-qcn6122 \
 		ipq-wifi-cmcc_mr3000d-ci
 endef
+
+define Device/cmcc_mr3000d-ci
+	$(call Device/cmcc_mr3000d-ci-common)
+	DEVICE_DTS := ipq5018-mr3000d-ci
+	IMAGE_SIZE := 59392k
+endef
 TARGET_DEVICES += cmcc_mr3000d-ci
+
+# Needs the rewritten partition table (flashed from the replacement U-Boot's
+# web page) that merges rootfs and rootfs_1 into one 116 MiB rootfs.
+define Device/cmcc_mr3000d-ci-ubootmod
+	$(call Device/cmcc_mr3000d-ci-common)
+	DEVICE_VARIANT := (U-Boot mod)
+	DEVICE_DTS := ipq5018-mr3000d-ci-ubootmod
+	IMAGE_SIZE := 118784k
+endef
+TARGET_DEVICES += cmcc_mr3000d-ci-ubootmod
+
+# Needs the rewritten partition table (flashed from the replacement U-Boot's
+# web page) that merges rootfs and rootfs_1 into one 96 MiB rootfs.
+define Device/cmcc_rax3000q-ubootmod
+	$(call Device/FitImageLzma)
+	$(call Device/UbiFit)
+	DEVICE_VENDOR := CMCC
+	DEVICE_MODEL := RAX3000Q
+	DEVICE_VARIANT := (U-Boot mod)
+	DEVICE_DTS := ipq5018-rax3000q-ubootmod
+	DEVICE_DTS_CONFIG := config@mp02.1
+	SOC := ipq5018
+	BLOCKSIZE := 128k
+	PAGESIZE := 2048
+	IMAGE_SIZE := 98304k
+	NAND_SIZE := 128m
+	DEVICE_PACKAGES := ath11k-firmware-ipq5018-qcn6122 \
+		ipq-wifi-cmcc_rax3000q
+endef
+TARGET_DEVICES += cmcc_rax3000q-ubootmod
 
 define Device/cmcc_pz-l8
 	$(call Device/FitImageLzma)
 	$(call Device/UbiFit)
 	DEVICE_VENDOR := CMCC
 	DEVICE_MODEL := PZ-L8
-	DEVICE_DTS_CONFIG := config@mp02.1
+	DEVICE_DTS_CONFIG := config@mp03.3
 	SOC := ipq5018
 	BLOCKSIZE := 128k
 	PAGESIZE := 2048
@@ -181,7 +216,7 @@ define Device/linksys_spnmx56
 endef
 TARGET_DEVICES += linksys_spnmx56
 
-define Device/xiaomi_ax6000
+define Device/xiaomi_ax6000-common
 	$(call Device/FitImage)
 	$(call Device/UbiFit)
 	DEVICE_VENDOR := Xiaomi
@@ -190,20 +225,169 @@ define Device/xiaomi_ax6000
 	PAGESIZE := 2048
 	DEVICE_DTS_CONFIG := config@mp03.1
 	SOC := ipq5018
-	KERNEL_SIZE := 36864k
 	NAND_SIZE := 128m
 	DEVICE_PACKAGES := ath11k-firmware-ipq5018 \
 		kmod-ath11k-pci \
 		ath11k-firmware-qcn9074 \
 		kmod-ath10k-ct-smallbuffers \
 		ath10k-firmware-qca9887-ct \
-		ipq-wifi-xiaomi_ax6000
+		ipq-wifi-xiaomi_ax6000 \
+		kmod-mtd-rw
+endef
+
+define Device/xiaomi_ax6000
+	$(call Device/xiaomi_ax6000-common)
+	DEVICE_DTS := ipq5018-ax6000
+	KERNEL_SIZE := 36864k
 ifneq ($(CONFIG_TARGET_ROOTFS_INITRAMFS),)
 	ARTIFACTS := initramfs-factory.ubi
 	ARTIFACT/initramfs-factory.ubi := append-image-stage initramfs-uImage.itb | ubinize-kernel
 endif
 endef
 TARGET_DEVICES += xiaomi_ax6000
+
+# Goes with the rewritten partition table: one 117.5 MiB UBI from the end of
+# crash_syslog to the end of the flash, holding kernel, rootfs and
+# rootfs_data. Only for boards running the replacement U-Boot, whose web
+# failsafe takes the sysupgrade image directly; there is no factory image to
+# hand to Xiaomi's bootloader, because that bootloader is gone by then.
+define Device/xiaomi_ax6000-ubootmod
+	$(call Device/xiaomi_ax6000-common)
+	DEVICE_VARIANT := (U-Boot mod)
+	DEVICE_DTS := ipq5018-ax6000-ubootmod
+endef
+TARGET_DEVICES += xiaomi_ax6000-ubootmod
+
+define Device/xiaomi_redmi-ax5400-common
+	$(call Device/FitImage)
+	$(call Device/UbiFit)
+	DEVICE_VENDOR := Xiaomi
+	DEVICE_MODEL := Redmi AX5400
+	BLOCKSIZE := 128k
+	PAGESIZE := 2048
+	DEVICE_DTS_CONFIG := config@mp03.1
+	SOC := ipq5018
+	NAND_SIZE := 128m
+	DEVICE_PACKAGES := ath11k-firmware-ipq5018 \
+		kmod-ath11k-pci \
+		ath11k-firmware-qcn9074 \
+		ipq-wifi-xiaomi_redmi-ax5400 \
+		kmod-qca-nss-dp \
+		kmod-dsa-qca8k \
+		kmod-mtd-rw
+endef
+
+define Device/xiaomi_redmi-ax5400
+	$(call Device/xiaomi_redmi-ax5400-common)
+	DEVICE_DTS := ipq5018-redmi-ax5400
+	KERNEL_SIZE := 36864k
+ifneq ($(CONFIG_TARGET_ROOTFS_INITRAMFS),)
+	ARTIFACTS := initramfs-factory.ubi
+	ARTIFACT/initramfs-factory.ubi := append-image-stage initramfs-uImage.itb | ubinize-kernel
+endif
+endef
+TARGET_DEVICES += xiaomi_redmi-ax5400
+
+# Goes with the rewritten partition table that comes with the replacement
+# U-Boot: one 117.5 MiB UBI from the end of crash_syslog to the end of the
+# flash, holding kernel, rootfs and rootfs_data.
+define Device/xiaomi_redmi-ax5400-ubootmod
+	$(call Device/xiaomi_redmi-ax5400-common)
+	DEVICE_VARIANT := (U-Boot mod)
+	DEVICE_DTS := ipq5018-redmi-ax5400-ubootmod
+endef
+TARGET_DEVICES += xiaomi_redmi-ax5400-ubootmod
+
+define Device/xiaomi_ax3000-v1
+	$(call Device/FitImageLzma)
+	$(call Device/UbiFit)
+	SOC := ipq5018
+	DEVICE_VENDOR := Xiaomi
+	DEVICE_MODEL := AX3000
+	DEVICE_VARIANT := v1
+	DEVICE_DTS := ipq5018-ax3000-v1
+	DEVICE_DTS_CONFIG := config@mp02.1
+	BLOCKSIZE := 128k
+	PAGESIZE := 2048
+	NAND_SIZE := 128m
+	KERNEL_IN_UBI :=
+	IMAGES := factory-kernel.ubi factory-rootfs.ubi sysupgrade.bin
+	IMAGE/factory-kernel.ubi := append-kernel | ubinize-kernel
+	IMAGE/factory-rootfs.ubi := append-ubi
+	IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata
+	DEVICE_PACKAGES := \
+		ath11k-firmware-ipq5018-qcn6122 \
+		ipq-wifi-xiaomi_ax3000-v1 \
+		kmod-ath11k-ahb \
+		kmod-qca-nss-dp \
+		kmod-dsa-qca8k \
+		kmod-mtd-rw
+endef
+TARGET_DEVICES += xiaomi_ax3000-v1
+
+define Device/xiaomi_ax3000-v2
+	$(call Device/FitImageLzma)
+	$(call Device/UbiFit)
+	SOC := ipq5018
+	DEVICE_VENDOR := Xiaomi
+	DEVICE_MODEL := AX3000
+	DEVICE_VARIANT := v2
+	DEVICE_DTS := ipq5018-ax3000-v2
+	DEVICE_DTS_CONFIG := config@mp03.3
+	BLOCKSIZE := 128k
+	PAGESIZE := 2048
+	NAND_SIZE := 128m
+	KERNEL_IN_UBI :=
+	IMAGES := factory-kernel.ubi factory-rootfs.ubi sysupgrade.bin
+	IMAGE/factory-kernel.ubi := append-kernel | ubinize-kernel
+	IMAGE/factory-rootfs.ubi := append-ubi
+	IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata
+	DEVICE_PACKAGES := \
+		ath11k-firmware-ipq5018-qcn6122 \
+		ipq-wifi-xiaomi_ax3000-v2 \
+		kmod-ath11k-ahb \
+		kmod-qca-nss-dp \
+		kmod-dsa-yt921x \
+		kmod-mtd-rw
+endef
+TARGET_DEVICES += xiaomi_ax3000-v2
+
+# Same split layout as the AX3000 v2, whose stock table is identical: the
+# kernel UBI fills the stock 30 MiB "rootfs" window and rootfs + rootfs_data
+# take a second UBI over rootfs_1 and overlay. The ADCDS OpenWrt port this is
+# based on puts a 36 MiB kernel UBI there instead, hence the compat version.
+define Device/xiaomi_mi-router-ax3000t-v2
+	$(call Device/FitImage)
+	$(call Device/UbiFit)
+	SOC := ipq5018
+	DEVICE_VENDOR := Xiaomi
+	DEVICE_MODEL := Mi Router AX3000T
+	DEVICE_VARIANT := v2 (RD03v2)
+	DEVICE_DTS_CONFIG := config@mp03.3
+	BLOCKSIZE := 128k
+	PAGESIZE := 2048
+	NAND_SIZE := 128m
+	KERNEL_IN_UBI :=
+	DEVICE_COMPAT_VERSION := 2.0
+	DEVICE_COMPAT_MESSAGE := Partition layout differs from the RD03v2 OpenWrt port. \
+		Flash through the U-Boot web failsafe or from a RAM-booted initramfs.
+	IMAGES := factory-kernel.ubi factory-rootfs.ubi sysupgrade.bin
+	IMAGE/factory-kernel.ubi := append-kernel | ubinize-kernel
+	IMAGE/factory-rootfs.ubi := append-ubi
+	IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata
+ifneq ($(CONFIG_TARGET_ROOTFS_INITRAMFS),)
+	ARTIFACTS := initramfs-factory.ubi
+	ARTIFACT/initramfs-factory.ubi := append-image-stage initramfs-uImage.itb | ubinize-kernel
+endif
+	DEVICE_PACKAGES := \
+		ath11k-firmware-ipq5018-qcn6122 \
+		ipq-wifi-xiaomi_mi-router-ax3000t-v2 \
+		kmod-ath11k-ahb \
+		kmod-qca-nss-dp \
+		kmod-mtd-rw \
+		i2c-tools
+endef
+TARGET_DEVICES += xiaomi_mi-router-ax3000t-v2
 
 define Device/yuncore_ax830
 	$(call Device/FitImage)

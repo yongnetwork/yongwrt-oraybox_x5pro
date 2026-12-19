@@ -296,3 +296,13 @@ menuconfig PER_FEED_REPO
 		for the core packages and each enabled feed.
 
 source "tmp/.config-feeds.in"
+
+config KMODS_REPO
+	string "Kernel module repository"
+	depends on PER_FEED_REPO && !BUILDBOT
+	help
+		Base URL of a self-hosted kernel module repository. If set, the
+		image gets a feed for <url>/targets/%S/kmods/<kernel version>-
+		<release>-<vermagic>/, so a kernel whose vermagic differs from
+		the official builds can still install its own modules. The same
+		placeholders as in the release repository are supported.

@@ -1,0 +1,154 @@
+// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/leds/common.h>
+
+/* Common to both hardware revisions. V1 uses an external QCA8377-AL3C
+ * switch (qca-ssdk cascaded ess-switch-qca83xx binding); V2 uses an
+ * external Motorcomm YT9215S switch (motorcomm,yt9215 DSA binding).
+ * The mdio1/&ess_instance/switch_reset_pins nodes therefore live in
+ * ipq5018-ax3000-v1.dts and ipq5018-ax3000-v2.dts respectively, not here.
+ */
+
+/ {
+	aliases {
+		ethernet0 = &dp2;
+		ethernet1 = &dp1;
+
+		serial0 = &blsp1_uart1;
+	};
+
+	chosen {
+		bootargs-append = " console=ttyMSM0,115200n8 ubi.mtd=rootfs root=/dev/ubiblock0_0 coherent_pool=2M";
+		stdout-path = "serial0:115200n8";
+	};
+};
+
+&{/thermal-zones} {
+	status = "okay";
+};
+
+&sleep_clk {
+	clock-frequency = <32000>;
+};
+
+&xo_board_clk {
+	clock-div = <4>;
+	clock-mult = <1>;
+};
+
+/* serial_0_pins is defined per revision: the two boards route this UART out
+ * on different pins (v1 gpio28/29, v2 gpio20/21).
+ */
+&blsp1_uart1 {
+	status = "okay";
+
+	pinctrl-0 = <&serial_0_pins>;
+	pinctrl-names = "default";
+};
+
+&crypto { status = "okay"; };
+&cryptobam { status = "okay"; };
+&prng { status = "okay"; };
+&qfprom { status = "okay"; };
+&qpic_bam { status = "okay"; };
+
+&switch  {
+	status = "okay";
+	compatible = "qcom,ess-switch-ipq50xx";
+	device_id = <0>;
+	cmnblk_clk = "internal_96MHz";
+	reg = <0x39c00000 0x200000>;
+	switch_mac_mode = <0x0f>;
+	switch_access_mode = "local bus";
+	qcom,port_phyinfo {
+		port@0 {
+			port_id = <1>;
+			mdiobus = <&mdio0>;
+			phy_address = <7>;
+			phy_dac = <0x10 0x10>;
+		};
+		port@1 {
+			port_id = <2>;
+			forced-speed = <1000>;
+			forced-duplex = <1>;
+		};
+	};
+};
+
+&dp1 {
+	status = "okay";
+
+	nvmem-cells = <&mac_addr_dp1>;
+	nvmem-cell-names = "mac-address";
+};
+
+&dp2 {
+	status = "okay";
+	device_type = "network";
+	compatible = "qcom,nss-dp";
+	clocks = <&gcc GCC_SNOC_GMAC1_AXI_CLK>;
+	clock-names = "nss-snoc-gmac-axi-clk";
+	qcom,id = <0x02>;
+	reg = <0x39d00000 0x10000>;
+	interrupts = <GIC_SPI 109 IRQ_TYPE_LEVEL_HIGH>;
+	qcom,mactype = <0x02>;
+	nvmem-cells = <&mac_addr_dp2>;
+	nvmem-cell-names = "mac-address";
+	phy-mode = "sgmii";
+	fixed-link {
+		speed = <1000>;
+		full-duplex;
+		pause;
+		asym-pause;
+	};
+};
+
+&ge_phy {
+	qcom,dac-preset-short-cable;
+};
+
+&mdio0 {
+	status = "okay";
+};
+
+&tlmm {
+	mdio1_pins: mdio-state {
+		mdc-pins {
+			pins = "gpio36";
+			function = "mdc";
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+
+		mdio-pins {
+			pins = "gpio37";
+			function = "mdio";
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+	};
+};
+
+&wifi {
+	status = "okay";
+
+	qcom,rproc = <&q6_wcss_pd1>;
+	qcom,ath11k-fw-memory-mode = <2>;
+	qcom,bdf-addr = <0x4c400000>;
+};
+
+&wifi1 {
+	status = "okay";
+
+	/* The stock QSDK map (bdf 0x4d300000) targets Xiaomi's own Q6 build;
+	 * the ath11k-firmware-ipq5018-qcn6122 blobs shipped here expect the
+	 * same layout every other OpenWrt IPQ5018+QCN6122 board uses.
+	 */
+	qcom,rproc = <&q6_wcss_pd2>;
+	qcom,userpd-subsys-name = "q6v5_wcss_userpd2";
+	qcom,ath11k-fw-memory-mode = <2>;
+	qcom,bdf-addr = <0x4d100000>;
+	qcom,m3-dump-addr = <0x4df00000>;
+};
